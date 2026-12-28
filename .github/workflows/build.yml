@@ -2,10 +2,8 @@
 name: Build BODY TRACKER APK
 
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/build.yml'
+  workflow_dispatch:
 
 jobs:
   build:
@@ -18,9 +16,16 @@ jobs:
       - name: Extract Android project
         run: |
           unzip -q BodyTrackerAndroid.zip -d android-src
-          PROJECT_DIR=$(dirname "$(find android-src -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-          test -n "$PROJECT_DIR"
+          SETTINGS=$(find android-src \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          test -n "$SETTINGS"
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Update Gradle wrapper
+        run: |
+          WRAPPER="$PROJECT_DIR/gradle/wrapper/gradle-wrapper.properties"
+          test -f "$WRAPPER"
+          sed -i 's/gradle-[0-9.]*-\(bin\|all\)\.zip/gradle-8.9-\1.zip/' "$WRAPPER"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -33,24 +38,23 @@ jobs:
 
       - name: Install Android SDK
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          gradle assembleDebug
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Prepare APK
         run: |
-          cp "$PROJECT_DIR"/app/build/outputs/apk/debug/*.apk body-tracker.apk
+          mkdir -p output
+          APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f -print -quit)
+          test -n "$APK"
+          cp "$APK" output/BODY-TRACKER-2027.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BODY-TRACKER-APK
-          path: body-tracker.apk
+          name: BODY-TRACKER-2027-APK
+          path: output/BODY-TRACKER-2027.apk
